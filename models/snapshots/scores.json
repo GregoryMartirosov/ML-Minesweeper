@@ -1,0 +1,218 @@
+{
+ "step_00000.pt": {
+  "step": 0,
+  "boards_seen": 0,
+  "round": 1,
+  "beginner": 0.0,
+  "intermediate": 0.0,
+  "expert": 0.0
+ },
+ "step_00010.pt": {
+  "step": 10,
+  "boards_seen": 640,
+  "round": 1,
+  "beginner": 0.0,
+  "intermediate": 0.0,
+  "expert": 0.0
+ },
+ "step_00020.pt": {
+  "step": 20,
+  "boards_seen": 1280,
+  "round": 1,
+  "beginner": 0.0,
+  "intermediate": 0.0,
+  "expert": 0.0
+ },
+ "step_00035.pt": {
+  "step": 35,
+  "boards_seen": 2240,
+  "round": 1,
+  "beginner": 0.0,
+  "intermediate": 0.0,
+  "expert": 0.0
+ },
+ "step_00050.pt": {
+  "step": 50,
+  "boards_seen": 3200,
+  "round": 1,
+  "beginner": 0.0,
+  "intermediate": 0.0,
+  "expert": 0.0
+ },
+ "step_00075.pt": {
+  "step": 75,
+  "boards_seen": 4800,
+  "round": 1,
+  "beginner": 0.0,
+  "intermediate": 0.0,
+  "expert": 0.0
+ },
+ "step_00100.pt": {
+  "step": 100,
+  "boards_seen": 6400,
+  "round": 1,
+  "beginner": 0.04,
+  "intermediate": 0.0,
+  "expert": 0.0
+ },
+ "step_00150.pt": {
+  "step": 150,
+  "boards_seen": 9600,
+  "round": 1,
+  "beginner": 0.145,
+  "intermediate": 0.0,
+  "expert": 0.0
+ },
+ "step_00200.pt": {
+  "step": 200,
+  "boards_seen": 12800,
+  "round": 1,
+  "beginner": 0.45,
+  "intermediate": 0.005,
+  "expert": 0.0
+ },
+ "step_00300.pt": {
+  "step": 300,
+  "boards_seen": 19200,
+  "round": 1,
+  "beginner": 0.655,
+  "intermediate": 0.06,
+  "expert": 0.0
+ },
+ "step_00400.pt": {
+  "step": 400,
+  "boards_seen": 25600,
+  "round": 1,
+  "beginner": 0.78,
+  "intermediate": 0.135,
+  "expert": 0.0
+ },
+ "step_00550.pt": {
+  "step": 550,
+  "boards_seen": 35200,
+  "round": 1,
+  "beginner": 0.775,
+  "intermediate": 0.115,
+  "expert": 0.0
+ },
+ "step_00700.pt": {
+  "step": 700,
+  "boards_seen": 44800,
+  "round": 1,
+  "beginner": 0.91,
+  "intermediate": 0.495,
+  "expert": 0.01
+ },
+ "step_00900.pt": {
+  "step": 900,
+  "boards_seen": 57600,
+  "round": 1,
+  "beginner": 0.93,
+  "intermediate": 0.605,
+  "expert": 0.01
+ },
+ "step_01200.pt": {
+  "step": 1200,
+  "boards_seen": 76800,
+  "round": 1,
+  "beginner": 0.95,
+  "intermediate": 0.7,
+  "expert": 0.06
+ },
+ "step_01600.pt": {
+  "step": 1600,
+  "boards_seen": 102400,
+  "round": 1,
+  "beginner": 0.955,
+  "intermediate": 0.765,
+  "expert": 0.09
+ },
+ "step_02000.pt": {
+  "step": 2000,
+  "boards_seen": 128000,
+  "round": 1,
+  "beginner": 0.955,
+  "intermediate": 0.78,
+  "expert": 0.24
+ },
+ "step_02600.pt": {
+  "step": 2600,
+  "boards_seen": 166400,
+  "round": 1,
+  "beginner": 0.965,
+  "intermediate": 0.76,
+  "expert": 0.26
+ },
+ "step_03200.pt": {
+  "step": 3200,
+  "boards_seen": 204800,
+  "round": 1,
+  "beginner": 0.955,
+  "intermediate": 0.8,
+  "expert": 0.24
+ },
+ "step_03604.pt": {
+  "step": 3604,
+  "boards_seen": 230656,
+  "round": 1,
+  "beginner": 0.96,
+  "intermediate": 0.765,
+  "expert": 0.19
+ },
+ "step_04000.pt": {
+  "step": 4000,
+  "boards_seen": 256000,
+  "round": 2,
+  "beginner": 0.985,
+  "intermediate": 0.775,
+  "expert": 0.29
+ },
+ "step_04800.pt": {
+  "step": 4800,
+  "boards_seen": 307200,
+  "round": 2,
+  "beginner": 0.94,
+  "intermediate": 0.8,
+  "expert": 0.26
+ },
+ "step_05600.pt": {
+  "step": 5600,
+  "boards_seen": 358400,
+  "round": 2,
+  "beginner": 0.975,
+  "intermediate": 0.81,
+  "expert": 0.29
+ },
+ "step_06400.pt": {
+  "step": 6400,
+  "boards_seen": 409600,
+  "round": 2,
+  "beginner": 0.97,
+  "intermediate": 0.825,
+  "expert": 0.34
+ },
+ "step_07200.pt": {
+  "step": 7200,
+  "boards_seen": 460800,
+  "round": 2,
+  "beginner": 0.985,
+  "intermediate": 0.78,
+  "expert": 0.3
+ },
+ "step_08000.pt": {
+  "step": 8000,
+  "boards_seen": 512000,
+  "round": 2,
+  "beginner": 0.975,
+  "intermediate": 0.77,
+  "expert": 0.35
+ },
+ "step_08536.pt": {
+  "step": 8536,
+  "boards_seen": 546304,
+  "round": 2,
+  "beginner": 0.98,
+  "intermediate": 0.775,
+  "expert": 0.34
+ }
+}
