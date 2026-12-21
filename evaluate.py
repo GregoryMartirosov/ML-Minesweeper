@@ -5,6 +5,7 @@ Measure an agent's win rate on all three difficulties.
     python evaluate.py --games 200
     python evaluate.py --guess random   # the simpler random-guess version
     python evaluate.py --agent cnn      # the trained neural network (step 3)
+    python evaluate.py --agent rl       # the reinforcement learning agent (step 4)
 
 Every game uses a fixed seed (0, 1, 2, ...) so results are reproducible
 and later agents can be scored on exactly the same boards.
@@ -96,18 +97,38 @@ def main_cnn(args):
               f"{time.time() - start:>7.0f}s")
 
 
+def main_rl(args):
+    """The DQN agent: click the hidden cell with the highest Q-value."""
+    from minesweeper.dqn import load_model, play_greedy
+
+    print(f"Reinforcement learning (DQN) agent, {args.games} games per level\n")
+    print(f"{'level':<14}{'model':<28}{'win rate':>10}{'time':>8}")
+    for level in ("beginner", "intermediate", "expert"):
+        path = args.model or os.path.join(HERE, "models", f"rl_{level}.pt")
+        if not os.path.exists(path):
+            print(f"{level:<14}{'(not trained yet)':<28}")
+            continue
+        start = time.time()
+        won = play_greedy(load_model(path), level, range(args.games))
+        print(f"{level:<14}{os.path.basename(path):<28}{won.mean():>10.1%}"
+              f"{time.time() - start:>7.0f}s")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--games", type=int, default=1000)
     parser.add_argument("--guess", choices=["probability", "random"],
                         default="probability")
-    parser.add_argument("--agent", choices=["solver", "cnn"], default="solver")
-    parser.add_argument("--model", default=os.path.join(HERE, "models", "cnn.pt"),
-                        help="trained network to load (for --agent cnn)")
+    parser.add_argument("--agent", choices=["solver", "cnn", "rl"], default="solver")
+    parser.add_argument("--model", help="trained network to load (default: "
+                        "models/cnn.pt for cnn, models/rl_<level>.pt for rl)")
 
     args = parser.parse_args()
     if args.agent == "cnn":
+        args.model = args.model or os.path.join(HERE, "models", "cnn.pt")
         return main_cnn(args)
+    if args.agent == "rl":
+        return main_rl(args)
 
     print(f"Rule-based solver ({args.guess} guessing), {args.games} games per level\n")
     print(f"{'level':<14}{'win rate':>10}{'won w/o guessing':>18}"
