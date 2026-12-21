@@ -18,3 +18,7 @@ Thumbs.db
 # Experiment output (the shipped models in models/ are tracked)
 runs/
 *.log
+
+# Networks trained while watching watch_rl.py, and training logs
+models/*_live.pt
+models/*_log.json
