@@ -7,6 +7,7 @@ so there is nothing extra to install.
     python gui_demo.py expert --seed 1     # pick a level and a board
     python gui_demo.py intermediate --delay 0.1
     python gui_demo.py expert --seed 1 --agent cnn   # the neural network (step 3)
+    python gui_demo.py expert --seed 4 --agent rl    # the RL agent (step 4)
 
 Keys while it runs:
     Space   pause / resume          N   next board (seed + 1)
@@ -23,6 +24,11 @@ With --agent cnn, the trained network plays instead, on a plain board. It
 clicks the cell it thinks is least likely to be a mine. An orange outline
 means it wasn't confident (lowest predicted chance 3% or more). Press H to
 show/hide the network's predicted mine chance on every cell.
+
+With --agent rl, the reinforcement learning agent plays, using the network
+trained for that level (models/rl_<level>.pt). It clicks the cell with the
+highest Q-value: the reward it expects from clicking there. Orange means it
+expects to lose reward on even its best click (Q of 0 or less).
 
 All tiles are drawn with plain shapes in code; no image files are used.
 """
@@ -76,17 +82,44 @@ class CNNPlayer:
         return action
 
 
+class RLPlayer:
+    """The same wrapper for the RL agent, which scores cells by Q-value."""
+
+    def __init__(self, model, total_mines):
+        from minesweeper.dqn import DQNAgent
+        self.agent = DQNAgent(model, total_mines)
+        self.known_mines = set()
+
+    def reset(self):
+        self.agent.reset()
+        self.guesses = 0
+        self.last_move_was_guess = False
+
+    def act(self, obs):
+        action = self.agent.act(obs)
+        self.q = float(self.agent.last_q.flat[action])
+        self.last_move_was_guess = self.q <= 0
+        self.guesses += self.last_move_was_guess
+        return action
+
+
 class MinesweeperDemo:
+    UNSURE_PAUSE_MS = 1200   # shortest pause before a click the agent isn't sure of
+
     def __init__(self, root: tk.Tk, level: str, seed: int, delay: float,
-                 model=None):
+                 model=None, rl_models=None):
         self.root = root
-        self.model = model          # a trained MineNet, or None for the solver
+        # A trained MineNet, or None for the solver. The RL agent has one
+        # network per level: {level: network} in `rl_models`.
+        self.rl_models = rl_models
+        self.model = rl_models[level] if rl_models else model
         self.show_heat = False      # H shows the network's mine chances
         self.delay_ms = int(delay * 1000)
         self.paused = False
         self.job = None
 
-        root.title("ML Minesweeper: " + ("neural network (CNN)" if model
+        root.title("ML Minesweeper: " + ("reinforcement learning agent" if rl_models
+                                         else "neural network (CNN)" if model
                                          else "rule-based solver"))
         root.configure(bg=BG)
         root.resizable(False, False)
@@ -138,7 +171,10 @@ class MinesweeperDemo:
         self.level, self.seed = level, seed
         self.env = MinesweeperEnv(level)
         mines = self.env.difficulty.mines
-        self.solver = (CNNPlayer(self.model, mines) if self.model
+        if self.rl_models:
+            self.model = self.rl_models[level]
+        self.solver = (RLPlayer(self.model, mines) if self.rl_models
+                       else CNNPlayer(self.model, mines) if self.model
                        else RuleBasedSolver(total_mines=mines, seed=12345))
         self.obs, _ = self.env.reset(seed=seed)
         self.solver.reset()
@@ -180,6 +216,8 @@ class MinesweeperDemo:
         action = self.solver.act(self.obs)
         r, c = divmod(action, self.env.cols)
 
+        if self.rl_models:
+            return self.think_rl(action, r, c)
         if self.model:
             return self.think_cnn(action, r, c)
         if self.solver.last_move_was_guess:
@@ -207,6 +245,16 @@ class MinesweeperDemo:
             self.set_status(f"Network: row {r}, col {c} has a {p:.1%} chance of a mine. "
                             f"Clicking it.", LOGIC_COLOUR)
             self.schedule(lambda: self.click(action), self.delay_ms)
+
+    def think_rl(self, action, r, c):
+        """RL mode: show the Q-value of the chosen click, then click it."""
+        sure = not self.solver.last_move_was_guess
+        colour = LOGIC_COLOUR if sure else GUESS_COLOUR
+        self.draw(target=(r, c), colour=colour)
+        self.set_status(f"RL agent: clicking row {r}, col {c}.  Q = {self.solver.q:+.2f}  "
+                        f"({'expects it to pay off' if sure else 'not confident'})", colour)
+        self.schedule(lambda: self.click(action),
+                      self.delay_ms if sure else max(self.UNSURE_PAUSE_MS, self.delay_ms * 5))
 
     def click(self, action: int):
         r, c = divmod(action, self.env.cols)
@@ -341,7 +389,7 @@ def main():
     parser.add_argument("--seed", type=int, default=0, help="which board to play")
     parser.add_argument("--delay", type=float, default=0.25,
                         help="seconds between moves")
-    parser.add_argument("--agent", choices=["solver", "cnn"], default="solver")
+    parser.add_argument("--agent", choices=["solver", "cnn", "rl"], default="solver")
     parser.add_argument("--model", default=os.path.join(HERE, "models", "cnn.pt"),
                         help="trained network for --agent cnn")
 
@@ -350,6 +398,11 @@ def main():
     if args.agent == "cnn":
         from minesweeper.cnn import load_model
         model = load_model(args.model)
+    rl_models = None
+    if args.agent == "rl":
+        from minesweeper.dqn import load_model
+        rl_models = {lvl: load_model(os.path.join(HERE, "models", f"rl_{lvl}.pt"))
+                     for lvl in LEVELS}
 
     try:  # sharp text on high-DPI Windows screens
         import ctypes
@@ -358,7 +411,7 @@ def main():
         pass
 
     root = tk.Tk()
-    MinesweeperDemo(root, args.level, args.seed, args.delay, model)
+    MinesweeperDemo(root, args.level, args.seed, args.delay, model, rl_models)
     root.mainloop()
 
 

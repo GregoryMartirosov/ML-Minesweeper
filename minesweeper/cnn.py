@@ -107,7 +107,7 @@ def load_model(path: str) -> MineNet:
 def predict(model: MineNet, boards: list[np.ndarray], total_mines: int) -> np.ndarray:
     """Mine probability for every cell of every board (all the same size)."""
     x = torch.from_numpy(encode(np.stack(boards), total_mines))
-    return torch.sigmoid(model(x)).numpy()
+    return torch.sigmoid(model(x).float()).numpy()
 
 
 # ----------------------------------------------------------------------

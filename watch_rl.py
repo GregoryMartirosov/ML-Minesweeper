@@ -43,7 +43,7 @@ from train_rl import Trainer
 
 # Reference win rates from steps 2 and 3 (1000 evaluation boards).
 SOLVER = {"beginner": 0.965, "intermediate": 0.865, "expert": 0.49}
-CNN = {"beginner": 0.959, "intermediate": 0.826, "expert": 0.338}
+CNN = {"beginner": 0.969, "intermediate": 0.837, "expert": 0.446}
 SHOWCASE_SEEDS = 3_000_000
 HERE = os.path.dirname(os.path.abspath(__file__))
 CHART_H = 170

@@ -99,21 +99,48 @@ optimises exactly what you reward, not what you meant.
 
 | Level | Random clicks | Solver, random guessing | CNN (step 3) | **RL agent (DQN)** | Solver, probability guessing |
 |---|---|---|---|---|---|
-| Beginner | 0% | 92.3% | 95.9% | **94.9%** | 96.5% |
+| Beginner | 0% | 92.3% | 96.9% | **94.9%** | 96.5% |
+| Intermediate | 0% | 74.1% | 83.7% | **75.0%** | 86.5% |
+| Expert | 0% | 17.8% | 44.6% | **29.5%** | 49.0% |
 
-Trained on beginner only, 80,000 games, about 50 minutes on a 4-core CPU.
+Beginner was trained from scratch, 80,000 games, about 50 minutes on a 4-core CPU.
 
-With no teacher and no rules, the RL agent gets within a point of the
-supervised CNN and within two points of the full rule-based solver on
-beginner. The learning curve (300 held-out boards, no exploring): about 1%
+With no teacher and no rules, the RL agent gets within two points of
+both the supervised CNN and the full rule-based solver on beginner. The learning curve (300 held-out boards, no exploring): about 1%
 after 2,000 games, 54% after 14,000, 90% after 48,000, and it levels off in
 the low-to-mid 90s.
 
-**Bigger boards, without training on them.** The network is fully
-convolutional, so the beginner agent can play bigger boards as is. It wins
-55.1% of intermediate games and under 1% of expert games. Bigger, denser
-boards are new situations for it. Training on them, starting from this
-network and working upward, is the next step (a curriculum).
+## Curriculum: beginner, then intermediate, then expert
+
+The network is fully convolutional, so a network trained on one board size can
+play any other. That allows a curriculum: learn the easy level first, then
+start the next level from that network instead of from random weights.
+
+| Tested on | Starting network, no training on this level | After training on this level |
+|---|---|---|
+| Intermediate | 55.1% (beginner network) | **75.0%** |
+| Expert | 17.1% (intermediate network) | **29.5%** |
+
+The beginner network alone won under 1% of expert games, so the intermediate
+step mattered. All numbers use the 1,000 evaluation boards.
+
+What changed for the bigger boards:
+
+* **Less exploring.** The starting network already plays sensibly, so epsilon
+  starts at 0.05 (intermediate) or 0.02 (expert) instead of 1. An expert win
+  can take 200 clicks, so even 1% random clicks ruins many good games. Expert
+  ends at 0.002.
+* **Fewer games.** 24,000 on intermediate and 16,000 on expert, because each
+  game has far more clicks to learn from.
+* **Weight averaging (expert only).** On intermediate the held-out win rate
+  jumped between 44% and 56% from one check to the next while the learning rate
+  was high. For expert, a slow-moving average of the weights is what gets
+  tested and saved, which smooths out that noise.
+* **Held-out boards versus evaluation boards.** The best intermediate version
+  scored 79.7% on the 300 held-out boards but 75.0% on the 1,000 evaluation
+  boards. Picking the best of many noisy checks favours a lucky one, which is
+  why the reported number always comes from boards that played no part in
+  choosing the model.
 
 ## Watch it learn, live
 
@@ -137,15 +164,36 @@ expects the click to pay off (Q > 0); orange means it isn't confident.
 Unlike the step 3 replay, this is learning *from its own mistakes*: every
 lost game goes into the replay buffer and changes the next update.
 
+## Or replay it in a minute
+
+```
+python training_replay.py --agent rl --seed 55
+```
+
+![Copies of the RL agent trying the same board](images/rl_replay.gif)
+
+23 copies of the network were saved while the beginner agent trained, from
+before its first game to after its 80,000th. They take turns on one board
+until one solves it: here attempt 16, after 28,000 practice games. The chart
+shows each copy's win rate on 200 test boards. The agent doesn't learn from
+these attempts. It learned from the practice games it played in between.
+
+To make new copies: `python train_rl.py --snapshots models/rl_snapshots`, then
+`python score_snapshots.py --agent rl`.
+
 ## Run it
 
 ```
 python train_rl.py --quick          # 1-minute run to check everything works
 python train_rl.py                  # full run: 80,000 games, saves models/rl_beginner.pt
+python train_rl.py --level intermediate --init models/rl_beginner.pt --games 24000
+python train_rl.py --level expert --init models/rl_intermediate.pt --games 16000 --lr 2e-4 --eps-start 0.02 --eps-end 0.002 --average-decay 0.999
 python evaluate.py --agent rl       # win rates on the 1,000 boards
 ```
 
-A trained `models/rl_beginner.pt` is included. `watch_rl.py` saves to
+Trained networks for all three levels are included. The two bigger levels take
+1.5 to 2.5 hours each with `--bf16`, on a CPU that supports it, and about three
+times longer without. `watch_rl.py` saves to
 `models/rl_beginner_live.pt`, so watching never overwrites it.
 
 ## Key design decisions

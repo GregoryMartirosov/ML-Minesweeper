@@ -214,5 +214,77 @@
   "beginner": 0.98,
   "intermediate": 0.775,
   "expert": 0.34
+ },
+ "step_10000.pt": {
+  "step": 10000,
+  "boards_seen": 640000,
+  "round": 3,
+  "beginner": 0.95,
+  "intermediate": 0.83,
+  "expert": 0.38
+ },
+ "step_15000.pt": {
+  "step": 15000,
+  "boards_seen": 960000,
+  "round": 3,
+  "beginner": 0.97,
+  "intermediate": 0.865,
+  "expert": 0.49
+ },
+ "step_20000.pt": {
+  "step": 20000,
+  "boards_seen": 1280000,
+  "round": 3,
+  "beginner": 0.98,
+  "intermediate": 0.83,
+  "expert": 0.35
+ },
+ "step_25000.pt": {
+  "step": 25000,
+  "boards_seen": 1600000,
+  "round": 3,
+  "beginner": 0.94,
+  "intermediate": 0.84,
+  "expert": 0.41
+ },
+ "step_30000.pt": {
+  "step": 30000,
+  "boards_seen": 1920000,
+  "round": 3,
+  "beginner": 0.995,
+  "intermediate": 0.805,
+  "expert": 0.37
+ },
+ "step_35000.pt": {
+  "step": 35000,
+  "boards_seen": 2240000,
+  "round": 3,
+  "beginner": 0.955,
+  "intermediate": 0.86,
+  "expert": 0.36
+ },
+ "step_40000.pt": {
+  "step": 40000,
+  "boards_seen": 2560000,
+  "round": 3,
+  "beginner": 0.965,
+  "intermediate": 0.835,
+  "expert": 0.34
+ },
+ "step_45000.pt": {
+  "step": 45000,
+  "boards_seen": 2880000,
+  "round": 3,
+  "beginner": 0.97,
+  "intermediate": 0.835,
+  "expert": 0.44
+ },
+ "step_47660.pt": {
+  "step": 47660,
+  "boards_seen": 3050240,
+  "round": 3,
+  "beginner": 0.97,
+  "intermediate": 0.83,
+  "expert": 0.37
  }
 }

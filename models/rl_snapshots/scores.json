@@ -1,0 +1,71 @@
+{
+ "games_000000.pt": {
+  "beginner": 0.0
+ },
+ "games_000250.pt": {
+  "beginner": 0.0
+ },
+ "games_000500.pt": {
+  "beginner": 0.0
+ },
+ "games_001000.pt": {
+  "beginner": 0.0
+ },
+ "games_002000.pt": {
+  "beginner": 0.015
+ },
+ "games_003000.pt": {
+  "beginner": 0.035
+ },
+ "games_004000.pt": {
+  "beginner": 0.05
+ },
+ "games_006000.pt": {
+  "beginner": 0.09
+ },
+ "games_008000.pt": {
+  "beginner": 0.155
+ },
+ "games_010000.pt": {
+  "beginner": 0.215
+ },
+ "games_012000.pt": {
+  "beginner": 0.305
+ },
+ "games_014000.pt": {
+  "beginner": 0.57
+ },
+ "games_016000.pt": {
+  "beginner": 0.595
+ },
+ "games_020000.pt": {
+  "beginner": 0.785
+ },
+ "games_024000.pt": {
+  "beginner": 0.76
+ },
+ "games_028000.pt": {
+  "beginner": 0.855
+ },
+ "games_032000.pt": {
+  "beginner": 0.87
+ },
+ "games_040000.pt": {
+  "beginner": 0.885
+ },
+ "games_048000.pt": {
+  "beginner": 0.875
+ },
+ "games_056000.pt": {
+  "beginner": 0.925
+ },
+ "games_064000.pt": {
+  "beginner": 0.92
+ },
+ "games_072000.pt": {
+  "beginner": 0.96
+ },
+ "games_080000.pt": {
+  "beginner": 0.96
+ }
+}
