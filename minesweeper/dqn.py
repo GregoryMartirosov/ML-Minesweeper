@@ -50,7 +50,7 @@ def q_values(model: MineNet, boards: list[np.ndarray] | np.ndarray,
              total_mines: int) -> np.ndarray:
     """Q-value for every cell of every board (all the same size)."""
     x = torch.from_numpy(encode(np.asarray(boards), total_mines))
-    return model(x).numpy()
+    return model(x).float().numpy()
 
 
 def best_hidden(boards: np.ndarray, q: np.ndarray) -> np.ndarray:
@@ -134,13 +134,17 @@ def augment(boards, actions, next_boards, cols, rng):
 # ----------------------------------------------------------------------
 class DQNLearner:
     """
-    The DQN update (Mnih et al., 2015, the Atari paper), with two standard
+    The DQN update (Mnih et al., 2015, the Atari paper), with a few
     stabilisers:
 
     * Target network: a frozen copy of the network, refreshed every
       `target_every` steps, provides the "best Q on the next board" part of
       the target. Without it the network chases its own moving predictions
       and training can blow up.
+    * Averaged weights (optional): `average` is a slow-moving average of the
+      network's weights over roughly the last 1 / (1 - average_decay) steps.
+      The live network wobbles from step to step; averaging cancels much of
+      that noise, so the averaged copy is the one we test and save.
     * Huber loss + gradient clipping: a few surprising rewards can't produce
       huge updates.
 
@@ -156,8 +160,11 @@ class DQNLearner:
 
     def __init__(self, model: MineNet, total_mines: int, cols: int,
                  lr: float = 3e-4, gamma: float = 0.1, target_every: int = 500,
-                 seed: int = 0):
+                 seed: int = 0, average_decay: float = 0.0):
         self.model = model
+        self.average_decay = average_decay
+        # With no averaging, the "average" simply is the live network.
+        self.average = copy.deepcopy(model).eval() if average_decay else model
         self.target = copy.deepcopy(model).eval()
         self.optimizer = torch.optim.Adam(model.parameters(), lr=lr)
         self.total_mines = total_mines
@@ -191,6 +198,11 @@ class DQNLearner:
         loss.backward()
         torch.nn.utils.clip_grad_norm_(self.model.parameters(), 10.0)
         self.optimizer.step()
+
+        if self.average_decay:
+            with torch.no_grad():
+                for avg, new in zip(self.average.parameters(), self.model.parameters()):
+                    avg.lerp_(new, 1 - self.average_decay)
 
         self.steps += 1
         if self.steps % self.target_every == 0:

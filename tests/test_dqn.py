@@ -66,3 +66,17 @@ def test_learner_moves_q_towards_reward():
 def test_play_greedy_finishes_every_game():
     won = play_greedy(QNet(width=8, depth=2), "beginner", range(5))
     assert won.shape == (5,) and won.dtype == bool
+
+
+def test_averaged_weights_follow_the_network_slowly():
+    torch.manual_seed(0)
+    model = QNet(width=8, depth=2)
+    learner = DQNLearner(model, total_mines=1, cols=3, lr=1e-2, average_decay=0.9)
+    start = learner.average.net[0].weight.clone()
+    buf = ReplayBuffer(10, 3, 3)
+    buf.add(np.full((3, 3), HIDDEN, dtype=np.int8), 0, 1.0,
+            np.zeros((3, 3), dtype=np.int8), 1.0)
+    learner.train_step(buf, batch_size=4)
+    live, avg = model.net[0].weight, learner.average.net[0].weight
+    assert not torch.equal(live, start)
+    assert torch.allclose(avg, 0.9 * start + 0.1 * live)

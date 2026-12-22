@@ -3,6 +3,8 @@ Step 4: train the reinforcement learning (DQN) agent. No teacher, only rewards.
 
     python train_rl.py             # full run on beginner (see --games), laptop CPU
     python train_rl.py --quick     # tiny run (~1 min) to check everything works
+    python train_rl.py --level intermediate --init models/rl_beginner.pt
+                                   # curriculum: start from the easier level's network
     python watch_rl.py             # the same training, in a window you can watch
 
 What happens, over and over:
@@ -59,7 +61,8 @@ class Trainer:
     def __init__(self, level="beginner", games=80_000, n_envs=32, batch_size=128,
                  lr=3e-4, gamma=0.1, eps_start=1.0, eps_end=0.01, eps_fraction=0.3,
                  buffer_size=100_000, warmup=2_000, check_every=2_000,
-                 check_games=300, seed=0, init=None, out=None, rewards=None):
+                 check_games=300, seed=0, init=None, out=None, rewards=None,
+                 average_decay=0.0):
         self.level, self.games, self.batch_size, self.lr = level, games, batch_size, lr
         self.eps_start, self.eps_end = eps_start, eps_end
         self.eps_games = max(1, int(games * eps_fraction))
@@ -76,7 +79,7 @@ class Trainer:
         self.mines = d.mines
         self.buffer = ReplayBuffer(buffer_size, d.rows, d.cols)
         self.learner = DQNLearner(self.model, d.mines, d.cols, lr=lr, gamma=gamma,
-                                  seed=seed)
+                                  seed=seed, average_decay=average_decay)
         self.next_seed = TRAIN_SEEDS
         self.obs = [self._reset(env) for env in self.envs]
 
@@ -134,14 +137,15 @@ class Trainer:
     def check(self) -> float:
         """Win rate with no exploring, on held-out boards. Saves the best model."""
         self.model.eval()
+        tested = self.learner.average
         seeds = range(CHECK_SEEDS, CHECK_SEEDS + self.check_games)
-        rate = float(play_greedy(self.model, self.level, seeds).mean())
+        rate = float(play_greedy(tested, self.level, seeds).mean())
         self.model.train()
         with self.lock:
             self.curve.append((self.games_done, rate))
         if rate > self.best:
             self.best = rate
-            save_model(self.model, self.out, {"level": self.level,
+            save_model(tested, self.out, {"level": self.level,
                                               "games": self.games_done})
         self.save_log()
         return rate
@@ -176,7 +180,16 @@ def main():
     parser.add_argument("--lr", type=float, default=3e-4)
     parser.add_argument("--guess-reward", type=float, default=RL_REWARDS.guess,
                         help="reward for a safe blind guess (the env's default is -0.3)")
+    parser.add_argument("--eps-start", type=float,
+                        help="chance of a random click at the start (default 1, or "
+                             "0.05 with --init: that network already plays sensibly)")
     parser.add_argument("--eps-end", type=float, default=0.01)
+    parser.add_argument("--eps-fraction", type=float,
+                        help="share of training spent exploring (default 0.3, or 0.1 with --init)")
+    parser.add_argument("--bf16", action="store_true",
+                        help="16-bit maths: much faster on CPUs with bfloat16 support")
+    parser.add_argument("--average-decay", type=float, default=0.0,
+                        help="test and save a running average of the weights, e.g. 0.999")
     parser.add_argument("--threads", type=int, default=0)
     parser.add_argument("--init", help="start from this saved network")
     parser.add_argument("--out", help="where to save (default models/rl_<level>.pt)")
@@ -184,7 +197,11 @@ def main():
     args = parser.parse_args()
 
     kw = dict(level=args.level, games=args.games, gamma=args.gamma, lr=args.lr,
-              init=args.init, out=args.out, eps_end=args.eps_end)
+              init=args.init, out=args.out, average_decay=args.average_decay,
+              eps_end=args.eps_end)
+    kw["eps_start"] = args.eps_start if args.eps_start is not None else (0.05 if args.init else 1.0)
+    kw["eps_fraction"] = (args.eps_fraction if args.eps_fraction is not None
+                          else (0.1 if args.init else 0.3))
     kw["rewards"] = Rewards(guess=args.guess_reward)
     if args.threads:
         torch.set_num_threads(args.threads)
@@ -194,7 +211,9 @@ def main():
     print(f"Training DQN on {args.level} for {t.games:,} games\n")
     last_print = 0
     while not t.finished:
-        t.iteration()
+        # cache_enabled=False: otherwise autocast could reuse stale 16-bit weights.
+        with torch.autocast("cpu", torch.bfloat16, enabled=args.bf16, cache_enabled=False):
+            t.iteration()
         if t.games_done - last_print >= 500:
             last_print = t.games_done
             line = t.status()

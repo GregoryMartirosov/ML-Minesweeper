@@ -99,49 +99,61 @@ number per cell. About 265,000 weights in total.
   after round 1, the network plays a few thousand games itself, those
   boards are labelled with the true mines and added to the data, and
   training continues. This idea is called **DAgger** (dataset aggregation).
-  It was the biggest single improvement on expert.
+* **Round 3: far more expert practice.** Checking the losses after round 2
+  showed that on expert the network lost 19.4% of games while the solver's
+  simple rules could prove a cell safe. It wasn't bad luck, it was missing
+  patterns. The cause: only 500 of the teacher's 8,100 games were expert.
+  Round 3 makes a new set of about 626,000 boards, 78% of them expert (6,000
+  teacher games plus 6,000 of the network's own), and trains on it for 4
+  epochs. The network itself is unchanged, so the gain comes from the data
+  and the extra training.
 
-The whole run takes about 17 minutes on a 4-core CPU; no GPU needed.
+Rounds 1 and 2 take about 17 minutes on a 4-core CPU. Round 3 took about 50
+minutes with `--bf16` (16-bit maths, on a CPU that supports it) and would take
+roughly three times longer without. No GPU needed.
 
 ## Results (same 1,000 boards per level as the solver, seeds 0-999)
 
 | Level | Random clicks | Solver, random guessing | **CNN** | Solver, probability guessing |
 |---|---|---|---|---|
-| Beginner | 0% | 92.3% | **95.9%** | 96.5% |
-| Intermediate | 0% | 74.1% | **82.6%** | 86.5% |
-| Expert | 0% | 17.8% | **33.8%** | 49.0% |
+| Beginner | 0% | 92.3% | **96.9%** | 96.5% |
+| Intermediate | 0% | 74.1% | **83.7%** | 86.5% |
+| Expert | 0% | 17.8% | **44.6%** | 49.0% |
 
 With no rules coded in, the network beats the hand-written solver that uses
-random guessing on every level, and gets within a point of the full solver
-on beginner.
+random guessing on every level, and matches the full solver on beginner
+(96.9% and 96.5% are too close to call on 1,000 games). On expert it is now
+within five points of it.
 
 How we know what's left to fix: whenever the network hits a mine,
 `evaluate.py` asks the rule-based logic whether a provably safe cell
 existed on that board. If so, the loss was the network's mistake, not bad
 luck.
 
-| Level | Games lost although a safe cell existed |
-|---|---|
-| Beginner | 0.1% |
-| Intermediate | 1.4% |
-| Expert | 19.4% |
+| Level | Lost although the two rules proved a cell safe: after round 2 | After round 3 |
+|---|---|---|
+| Beginner | 0.1% | 0.0% |
+| Intermediate | 1.4% | 0.0% |
+| Expert | 19.4% | 1.3% |
 
-So on beginner and intermediate the network almost never misses a logical
-move, and its remaining losses are mostly forced guesses, like the solver's.
-On expert, about one game in five is lost to a mistake. Expert boards are
-denser (21% mines vs 12-16%) and need longer chains of reasoning.
+So the network now almost never misses a move the two rules can prove. Listing
+every possible mine layout, as the solver does when stuck, finds a little more:
+on expert another 3.7% of games were lost while that proved a cell safe, and
+13.2% on a guess clearly riskier than the best one (over 2 percentage points).
+The other 37.2% were the best guess available, and unlucky.
 
 Version history, to show how each change helped (expert win rate):
 first version (overfit, no flips, teacher boards only) 17%; then more varied
-data + flips + learning from its own games 33.8%.
+data + flips + learning from its own games 33.8%; then
+12x more expert games 44.6%.
 
 ## Run it
 
 ```
 python train_cnn.py --quick          # 1-minute run to check everything works
-python train_cnn.py                  # full training, saves models/cnn.pt
+python train_cnn.py                  # all three rounds, saves models/cnn.pt (add --bf16 if your CPU supports it)
 python evaluate.py --agent cnn       # win rates on the 1,000 boards (~4 min)
-python gui_demo.py expert --seed 2 --agent cnn    # watch it win an expert board
+python gui_demo.py expert --seed 4 --agent cnn    # watch it win an expert board
 ```
 
 A trained `models/cnn.pt` is included, so you can skip training. Running
@@ -201,9 +213,10 @@ seeds.
 * My first model overfit after a few epochs. I fixed it with more varied
   data and flip augmentation, and then used DAgger: let the model play, add
   the boards it actually reaches, retrain. Expert went from 17% to 34%.
+* Loss analysis showed the network still missed provable moves on expert, so I
+  retrained it with 12x more expert games: 34% to 45%, with the same network.
 * To separate skill from luck, I check every loss against the rule-based
-  logic: on intermediate the network misses a provable move in only 1.4% of
-  games.
+  logic: those missed moves fell from 19.4% to 1.3% of expert games.
 * It's the right stepping stone to RL: the same network can become the
   policy, and reinforcement learning can then optimise for winning games
   directly, instead of for predicting mines.

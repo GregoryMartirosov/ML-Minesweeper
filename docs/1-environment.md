@@ -51,8 +51,11 @@ agents can use this to never waste a move clicking an open cell.
 
 The idea: reward careful moves that use information on the board, and
 discourage lucky guesses even when they work, so the agent learns to reason
-instead of gamble. These numbers are starting values that we'll tune in
-training.
+instead of gamble. These were starting values, and the blind-guess penalty
+turned out to be a mistake for training: it made the agent prefer risky cells
+next to the open area over safer ones elsewhere. The RL agent trains with
++0.3 for every safe click instead. [Step 4](4-reinforcement-learning.md)
+explains how I found that.
 
 **Episodes.** A game ends ("terminated") on a win or a loss. As a safety net,
 it is also cut off ("truncated") after rows x cols moves, in case an agent gets
@@ -71,7 +74,7 @@ at every difficulty. That's the floor every later model must beat.
 * I followed the Gymnasium API, and the environment passes Gymnasium's own
   `check_env` validator, so it plugs into standard RL libraries.
 * The observation contains only what a human can see. The agent can't cheat.
-* I shaped the reward to penalise blind guesses, because in Minesweeper a
-  lucky win teaches the wrong lesson.
+* My first reward penalised blind guesses. That taught the RL agent the wrong
+  thing, so I removed the penalty for training (see step 4).
 * Mines are placed after the first click, which removes unlearnable
   first-move losses.
