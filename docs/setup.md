@@ -58,7 +58,7 @@ Next time you open the project, just run the activate line again.
 ```
 python -m pytest
 ```
-Expected: every test passes (`36 passed`).
+Expected: every test passes (`37 passed`).
 
 ## 5. The commands
 
@@ -72,12 +72,13 @@ Expected: every test passes (`36 passed`).
 | `python play.py beginner` | You play: type `row col`, e.g. `4 4` |
 | `python evaluate.py --games 200` | Win-rate table for all three levels (~30 s) |
 | `python evaluate.py` | Full 1,000-game benchmark (~2 min) |
-| `python -m pytest -v` | All 36 tests, listed by name |
+| `python -m pytest -v` | All 37 tests, listed by name |
 | `python gui_demo.py expert --seed 4 --agent cnn` | The neural network plays on a normal-looking board (it wins this one). Press `H` to show its predicted mine chances |
 | `python gui_demo.py intermediate --seed 0 --agent cnn` | The network on intermediate (a win) |
 | `python gui_demo.py expert --seed 4 --agent rl` | The trained RL agent solves the same expert board. Beginner seed 0 and intermediate seed 4 are wins too |
 | `python training_replay.py beginner --seed 10` | **Watch it learn.** Snapshots from training take turns on one board; it resets after each loss until a snapshot solves it (attempt 12) |
 | `python training_replay.py expert --seed 0 --delay 0.03` | The expert version: several near misses, solved on attempt 22 (~90 s) |
+| `python training_replay.py --agent rl --seed 55` | The RL agent's version: 16 attempts on one board, solved after 28,000 practice games (~1 min) |
 | `python evaluate.py --agent cnn` | The network's win rates on the same 1,000 boards (~4 min) |
 | `python watch_rl.py` | **Watch reinforcement learning live** on beginner, from scratch (~20-30 min) |
 | `python evaluate.py --agent rl` | The RL agent's win rates |

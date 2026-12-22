@@ -51,6 +51,12 @@ TRAIN_SEEDS = 1_000_000
 RL_REWARDS = Rewards(guess=0.3)
 CHECK_SEEDS = 2_000_000
 
+# With --snapshots, copies of the network are saved after this many games, for
+# training_replay.py --agent rl. Closer together early on, when it changes fastest.
+SNAPSHOT_GAMES = [0, 250, 500, 1_000, 2_000, 3_000, 4_000, 6_000, 8_000, 10_000,
+                  12_000, 14_000, 16_000, 20_000, 24_000, 28_000, 32_000, 40_000,
+                  48_000, 56_000, 64_000, 72_000, 80_000]
+
 
 class Trainer:
     """
@@ -62,7 +68,7 @@ class Trainer:
                  lr=3e-4, gamma=0.1, eps_start=1.0, eps_end=0.01, eps_fraction=0.3,
                  buffer_size=100_000, warmup=2_000, check_every=2_000,
                  check_games=300, seed=0, init=None, out=None, rewards=None,
-                 average_decay=0.0):
+                 average_decay=0.0, snapshots=None):
         self.level, self.games, self.batch_size, self.lr = level, games, batch_size, lr
         self.eps_start, self.eps_end = eps_start, eps_end
         self.eps_games = max(1, int(games * eps_fraction))
@@ -80,6 +86,8 @@ class Trainer:
         self.buffer = ReplayBuffer(buffer_size, d.rows, d.cols)
         self.learner = DQNLearner(self.model, d.mines, d.cols, lr=lr, gamma=gamma,
                                   seed=seed, average_decay=average_decay)
+        self.snapshots = snapshots
+        self.snapshots_due = list(SNAPSHOT_GAMES) if snapshots else []
         self.next_seed = TRAIN_SEEDS
         self.obs = [self._reset(env) for env in self.envs]
 
@@ -108,6 +116,7 @@ class Trainer:
 
     def iteration(self) -> None:
         """One click in every game, then one training step."""
+        self.save_due_snapshots()
         boards = np.stack(self.obs)
         self.model.eval()
         actions = choose_actions(self.model, boards, self.mines, self.epsilon, self.rng)
@@ -155,6 +164,16 @@ class Trainer:
             json.dump({"level": self.level, "curve": self.curve,
                        "best": self.best}, f)
 
+    def save_due_snapshots(self) -> None:
+        """Save a half-precision copy (about 0.5 MB) at each SNAPSHOT_GAMES mark."""
+        while self.snapshots_due and self.games_done >= self.snapshots_due[0]:
+            mark = self.snapshots_due.pop(0)
+            os.makedirs(self.snapshots, exist_ok=True)
+            state = {k: v.half() for k, v in self.learner.average.state_dict().items()}
+            torch.save({"config": self.model.config, "state_dict": state,
+                        "games": mark, "epsilon": self.epsilon},
+                       os.path.join(self.snapshots, f"games_{mark:06d}.pt"))
+
     def snapshot(self) -> QNet:
         """A frozen copy of the current network, safe to use from another thread."""
         with self.lock:
@@ -193,11 +212,14 @@ def main():
     parser.add_argument("--threads", type=int, default=0)
     parser.add_argument("--init", help="start from this saved network")
     parser.add_argument("--out", help="where to save (default models/rl_<level>.pt)")
+    parser.add_argument("--snapshots", help="folder to save copies of the network in "
+                        "along the way, for training_replay.py --agent rl")
     parser.add_argument("--quick", action="store_true")
     args = parser.parse_args()
 
     kw = dict(level=args.level, games=args.games, gamma=args.gamma, lr=args.lr,
               init=args.init, out=args.out, average_decay=args.average_decay,
+              snapshots=args.snapshots,
               eps_end=args.eps_end)
     kw["eps_start"] = args.eps_start if args.eps_start is not None else (0.05 if args.init else 1.0)
     kw["eps_fraction"] = (args.eps_fraction if args.eps_fraction is not None
@@ -220,6 +242,7 @@ def main():
             if t.curve and t.curve[-1][0] == t.games_done - t.games_done % t.check_every:
                 line += f"   held-out win rate {t.curve[-1][1]:.1%}"
             print(line, flush=True)
+    t.save_due_snapshots()   # the finished network
     print(f"\nBest held-out win rate {t.best:.1%}, saved to {t.out}")
 
 

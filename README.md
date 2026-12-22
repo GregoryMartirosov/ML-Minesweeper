@@ -30,7 +30,7 @@ that finished the one before.
 
 ![The trained network solving an expert board](docs/images/cnn_expert.gif)
 
-*An earlier version of the network solving expert board #2. Green outline: it was confident
+*The finished network solving expert board #4. Green outline: it was confident
 the cell was safe. Orange: it wasn't, and clicked its best guess.*
 
 ## How it works
@@ -88,6 +88,12 @@ The project is built in stages. Each stage has a write-up in `docs/`.
 
    ![The RL agent learning live](docs/images/rl_live.gif)
 
+   * **Or replay it in a minute.** Copies of the network saved during training
+     take turns on one board, until one that has practised for 28,000 games
+     solves it.
+
+   ![Copies of the RL agent from different points in training, trying the same board](docs/images/rl_replay.gif)
+
 ## Try it
 
 Requires Python 3.10+. Full setup instructions for VS Code on Windows, Mac and
@@ -95,10 +101,11 @@ Linux are in [docs/setup.md](docs/setup.md).
 
 ```
 pip install -r requirements.txt
-python -m pytest                                   # 36 tests
+python -m pytest                                   # 37 tests
 
 python watch_rl.py                                 # watch RL learn live (~20-30 min)
 python training_replay.py beginner --seed 10       # watch the network learn
+python training_replay.py --agent rl --seed 55     # watch the RL agent learn (~1 min)
 python gui_demo.py expert --seed 4 --agent cnn     # the trained network plays expert
 python gui_demo.py expert --seed 4 --agent rl      # the trained RL agent plays expert
 python gui_demo.py expert --seed 1                 # the rule-based solver plays
@@ -112,7 +119,7 @@ python train_rl.py                                 # retrain the RL agent on beg
 ```
 
 The trained networks (`models/cnn.pt`, `models/rl_*.pt`) and the training snapshots used by the
-replay (`models/snapshots/`) are included, so no training is needed to run
+replay (`models/snapshots/`, `models/rl_snapshots/`) are included, so no training is needed to run
 the demos. The graphical demos use tkinter, which comes with Python.
 
 ## Project layout

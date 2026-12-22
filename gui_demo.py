@@ -104,6 +104,8 @@ class RLPlayer:
 
 
 class MinesweeperDemo:
+    UNSURE_PAUSE_MS = 1200   # shortest pause before a click the agent isn't sure of
+
     def __init__(self, root: tk.Tk, level: str, seed: int, delay: float,
                  model=None, rl_models=None):
         self.root = root
@@ -252,7 +254,7 @@ class MinesweeperDemo:
         self.set_status(f"RL agent: clicking row {r}, col {c}.  Q = {self.solver.q:+.2f}  "
                         f"({'expects it to pay off' if sure else 'not confident'})", colour)
         self.schedule(lambda: self.click(action),
-                      self.delay_ms if sure else max(1200, self.delay_ms * 5))
+                      self.delay_ms if sure else max(self.UNSURE_PAUSE_MS, self.delay_ms * 5))
 
     def click(self, action: int):
         r, c = divmod(action, self.env.cols)

@@ -164,6 +164,23 @@ expects the click to pay off (Q > 0); orange means it isn't confident.
 Unlike the step 3 replay, this is learning *from its own mistakes*: every
 lost game goes into the replay buffer and changes the next update.
 
+## Or replay it in a minute
+
+```
+python training_replay.py --agent rl --seed 55
+```
+
+![Copies of the RL agent trying the same board](images/rl_replay.gif)
+
+23 copies of the network were saved while the beginner agent trained, from
+before its first game to after its 80,000th. They take turns on one board
+until one solves it: here attempt 16, after 28,000 practice games. The chart
+shows each copy's win rate on 200 test boards. The agent doesn't learn from
+these attempts. It learned from the practice games it played in between.
+
+To make new copies: `python train_rl.py --snapshots models/rl_snapshots`, then
+`python score_snapshots.py --agent rl`.
+
 ## Run it
 
 ```

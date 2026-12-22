@@ -1,9 +1,10 @@
 """
-Watch the neural network learn: a replay of its training, made for video.
+Watch an agent learn: a replay of its training, made for video.
 
     python training_replay.py beginner --seed 10    # solved on attempt 12
     python training_replay.py expert --seed 0 --delay 0.03   # near misses, solved on attempt 22
     python training_replay.py --delay 0.02          # faster moves
+    python training_replay.py --agent rl            # the reinforcement learning agent
 
 During training (train_cnn.py) we saved snapshots of the network: untrained,
 then after 10 batches of practice boards, 20, 35, ... up to the finished
@@ -19,8 +20,14 @@ The chart under the board shows each snapshot's win rate on 200 test boards
 (from score_snapshots.py; 100 for expert), so you can see the overall skill climbing, not
 just this one board.
 
+With --agent rl, the copies come from RL training on beginner (train_rl.py).
+Between two attempts the agent really played hundreds or thousands of practice
+games and learned from the rewards. The attempts themselves are check-ins on
+one fixed board: it doesn't learn from them. For learning as it happens, see
+watch_rl.py.
+
 Keys: Space pause/resume, + / - faster/slower, H show/hide the network's
-mine chances, Esc quit.
+mine chances (CNN only), Esc quit.
 """
 
 import argparse
@@ -41,20 +48,27 @@ CHART_H = 130
 
 
 class TrainingReplay(MinesweeperDemo):
+    PATTERN = "step_*.pt"
+    MISSING = ("The repo ships with them in models/snapshots/; "
+               "run train_cnn.py to make new ones.")
+    TITLE = "ML Minesweeper: watch the neural network learn"
+
     def __init__(self, root, level, seed, delay, folder, start):
-        self.files = sorted(glob.glob(os.path.join(folder, "step_*.pt")))
+        self.files = sorted(glob.glob(os.path.join(folder, self.PATTERN)))
         if not self.files:
             raise SystemExit(f"No snapshots found in {os.path.abspath(folder)}\n"
-                             "The repo ships with them in models/snapshots/; "
-                             "run train_cnn.py to make new ones.")
+                             + self.MISSING)
+        self.replay_level = level
         scores_path = os.path.join(folder, "scores.json")
         self.scores = (json.load(open(scores_path)) if os.path.exists(scores_path)
                        else {})
         self.attempt = max(0, min(start - 1, len(self.files) - 1))
         self.chart = None
         self.finished = False
-        super().__init__(root, level, seed, delay, model=self.load(self.attempt))
-        root.title("ML Minesweeper: watch the neural network learn")
+        super().__init__(root, level, seed, delay,
+                         **self.model_args(level, self.load(self.attempt)))
+        root.title(self.TITLE)
+        self.title_label.config(width=46)   # so the window keeps one size in a recording
         # Fixed board: the inherited N / R / 1-2-3 keys would break the story.
         for key in ("n", "r", "1", "2", "3"):
             root.unbind(key)
@@ -67,6 +81,9 @@ class TrainingReplay(MinesweeperDemo):
         self.show_attempt_title()
 
     # ---------- snapshots ----------
+
+    def model_args(self, level, model):
+        return {"model": model}
 
     def load(self, i):
         self.model = load_model(self.files[i])
@@ -81,11 +98,13 @@ class TrainingReplay(MinesweeperDemo):
         ckpt = torch.load(self.files[i], map_location="cpu", weights_only=False)
         return {"boards_seen": ckpt["boards_seen"]}
 
-    def show_attempt_title(self):
+    def progress(self):
         seen = self.info["boards_seen"]
-        trained = "untrained" if seen == 0 else f"trained on {seen:,} boards"
+        return "untrained" if seen == 0 else f"trained on {seen:,} boards"
+
+    def show_attempt_title(self):
         self.title_label.config(
-            text=f"Attempt {self.attempt + 1} of {len(self.files)}   |   {trained}")
+            text=f"Attempt {self.attempt + 1} of {len(self.files)}   |   {self.progress()}")
 
     def new_game(self, level, seed):
         super().new_game(level, seed)
@@ -105,11 +124,10 @@ class TrainingReplay(MinesweeperDemo):
         super().click(action)
         if not self.done:
             return
-        seen = self.info["boards_seen"]
         if self.won:
             self.finished = True
-            self.set_status(f"SOLVED on attempt {self.attempt + 1}, after training on "
-                            f"{seen:,} boards!", LOGIC_COLOUR)
+            self.set_status(f"SOLVED on attempt {self.attempt + 1}, "
+                            f"{self.progress()}!", LOGIC_COLOUR)
         elif self.attempt + 1 < len(self.files):
             self.set_status(f"Attempt {self.attempt + 1}: hit a mine after "
                             f"{self.moves} moves. Training continues...", "#d00000")
@@ -143,7 +161,7 @@ class TrainingReplay(MinesweeperDemo):
 
         ref = SOLVER[self.level]
         cv.create_line(left, y_of(ref), w - right, y_of(ref), fill="#888888", dash=(4, 3))
-        cv.create_text(w - right - 2, y_of(ref) + 8, anchor="e", font=("Segoe UI", 8),
+        cv.create_text(left + 4, y_of(ref) + 8, anchor="w", font=("Segoe UI", 8),
                        fill="#666666", text="rule-based solver")
 
         pts = []
@@ -168,6 +186,32 @@ class TrainingReplay(MinesweeperDemo):
                            text="Run score_snapshots.py to fill in this chart")
 
 
+class RLTrainingReplay(TrainingReplay):
+    """The same replay, with copies saved while the RL agent trained."""
+
+    PATTERN = "games_*.pt"
+    MISSING = ("The repo ships with them in models/rl_snapshots/; run "
+               "train_rl.py --snapshots models/rl_snapshots to make new ones.")
+    TITLE = "ML Minesweeper: watch reinforcement learning"
+    UNSURE_PAUSE_MS = 400    # early copies are unsure of nearly every click
+
+    def model_args(self, level, model):
+        return {"rl_models": {level: model}}
+
+    def load(self, i):
+        model = super().load(i)
+        self.rl_models = {self.replay_level: model}
+        return model
+
+    def score_row(self, i):
+        name = os.path.basename(self.files[i])
+        return {"games": int(name[len("games_"):-len(".pt")])}
+
+    def progress(self):
+        games = self.info["games"]
+        return "before any practice" if games == 0 else f"after {games:,} practice games"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("level", nargs="?", default="beginner", choices=LEVELS)
@@ -177,8 +221,15 @@ def main():
     parser.add_argument("--start", type=int, default=1,
                         help="attempt to start from (skip the early ones)")
 
-    parser.add_argument("--folder", default=os.path.join(HERE, "models", "snapshots"))
+    parser.add_argument("--agent", choices=["cnn", "rl"], default="cnn")
+    parser.add_argument("--folder", help="where the snapshots are (default: "
+                        "models/snapshots for cnn, models/rl_snapshots for rl)")
     args = parser.parse_args()
+    rl = args.agent == "rl"
+    if rl and args.level != "beginner" and not args.folder:
+        parser.error("the RL snapshots are from training on beginner only")
+    args.folder = args.folder or os.path.join(
+        HERE, "models", "rl_snapshots" if rl else "snapshots")
 
     try:  # sharp text on high-DPI Windows screens
         import ctypes
@@ -188,7 +239,8 @@ def main():
 
     root = tk.Tk()
     root.configure(bg=BG)
-    TrainingReplay(root, args.level, args.seed, args.delay, args.folder, args.start)
+    (RLTrainingReplay if rl else TrainingReplay)(
+        root, args.level, args.seed, args.delay, args.folder, args.start)
     root.mainloop()
 
 

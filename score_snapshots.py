@@ -3,6 +3,7 @@ Score every training snapshot, for the progress chart in training_replay.py.
 
     python score_snapshots.py             # about 20-40 min on a laptop
     python score_snapshots.py --games 50  # quicker, rougher
+    python score_snapshots.py --agent rl  # the RL snapshots, beginner only (~1 min)
 
 Each snapshot plays the same evaluation boards (seeds 0, 1, 2, ...) on all
 three levels, and its win rates are saved to models/snapshots/scores.json.
@@ -24,12 +25,33 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LEVELS = ["beginner", "intermediate", "expert"]
 
 
+def score_rl(folder, games):
+    """Win rate of each RL snapshot on beginner boards, seeds 0, 1, 2, ..."""
+    from minesweeper.dqn import load_model, play_greedy
+
+    scores = {}
+    for f in sorted(glob.glob(os.path.join(folder, "games_*.pt"))):
+        rate = float(play_greedy(load_model(f), "beginner", range(games)).mean())
+        scores[os.path.basename(f)] = {"beginner": rate}
+        print(f"{os.path.basename(f)}  beginner {rate:6.1%}", flush=True)
+    path = os.path.join(folder, "scores.json")
+    with open(path, "w") as out:
+        json.dump(scores, out, indent=1)
+    print(f"\nSaved {path}")
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--folder", default=os.path.join(HERE, "models", "snapshots"))
+    parser.add_argument("--agent", choices=["cnn", "rl"], default="cnn")
+    parser.add_argument("--folder", help="default: models/snapshots, or "
+                        "models/rl_snapshots with --agent rl")
     parser.add_argument("--games", type=int, default=200,
                         help="boards per level (expert uses half)")
     args = parser.parse_args()
+    args.folder = args.folder or os.path.join(
+        HERE, "models", "rl_snapshots" if args.agent == "rl" else "snapshots")
+    if args.agent == "rl":
+        return score_rl(args.folder, args.games)
 
     files = sorted(glob.glob(os.path.join(args.folder, "step_*.pt")))
     scores = {}
