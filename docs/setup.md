@@ -75,6 +75,7 @@ Expected: every test passes (`36 passed`).
 | `python -m pytest -v` | All 36 tests, listed by name |
 | `python gui_demo.py expert --seed 4 --agent cnn` | The neural network plays on a normal-looking board (it wins this one). Press `H` to show its predicted mine chances |
 | `python gui_demo.py intermediate --seed 0 --agent cnn` | The network on intermediate (a win) |
+| `python gui_demo.py expert --seed 4 --agent rl` | The trained RL agent solves the same expert board. Beginner seed 0 and intermediate seed 4 are wins too |
 | `python training_replay.py beginner --seed 10` | **Watch it learn.** Snapshots from training take turns on one board; it resets after each loss until a snapshot solves it (attempt 12) |
 | `python training_replay.py expert --seed 0 --delay 0.03` | The expert version: several near misses, solved on attempt 22 (~90 s) |
 | `python evaluate.py --agent cnn` | The network's win rates on the same 1,000 boards (~4 min) |

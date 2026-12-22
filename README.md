@@ -100,6 +100,7 @@ python -m pytest                                   # 36 tests
 python watch_rl.py                                 # watch RL learn live (~20-30 min)
 python training_replay.py beginner --seed 10       # watch the network learn
 python gui_demo.py expert --seed 4 --agent cnn     # the trained network plays expert
+python gui_demo.py expert --seed 4 --agent rl      # the trained RL agent plays expert
 python gui_demo.py expert --seed 1                 # the rule-based solver plays
 python play.py beginner                            # play it yourself in the terminal
 
