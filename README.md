@@ -1,152 +1,133 @@
 # ML Minesweeper
 
-A neural network that learns to play Minesweeper from scratch, with no game
-rules coded into it, and goes on to win expert boards.
+Two neural networks that learn to play Minesweeper with no game rules coded
+in: one by **supervised learning** (a CNN that predicts where the mines are)
+and one by **reinforcement learning** (a DQN that learns from rewards alone).
+Both are measured against a hand-written solver on the same 1,000 boards per
+difficulty.
 
 ![The network learning: each attempt is a more-trained snapshot playing the same board, until one solves it](docs/images/training_replay.gif)
 
-*Snapshots saved during training take turns on one beginner board. The
-untrained network clicks at random; each new attempt is a more-trained
-version. The chart shows the win rate on 200 test boards climbing toward the
+*Copies of the CNN saved during training take turns on one beginner board.
+The untrained network clicks at random; each new attempt has trained longer.
+The chart shows its win rate on 200 test boards climbing toward the
 hand-written solver (dashed line).*
 
 ## Results
 
-Every agent is scored on the same 1,000 seeded boards per level (seeds 0-999),
-which are never used for training.
+Win rate on 1,000 fixed boards per level (seeds 0-999, never used in training).
 
-| Level | Random clicks | Rule-based solver, random guesses | **Neural network (CNN)** | **RL agent (DQN)** | Rule-based solver, probability guesses |
-|---|---|---|---|---|---|
-| Beginner (9x9, 10 mines) | 0% | 92.3% | **96.9%** | **94.9%** | 96.5% |
-| Intermediate (16x16, 40 mines) | 0% | 74.1% | **83.7%** | **75.0%** | 86.5% |
-| Expert (30x16, 99 mines) | 0% | 17.8% | **44.6%** | **29.5%** | 49.0% |
+| Level | Solver, random guesses | **CNN (supervised)** | **DQN (reinforcement)** | Solver, exact probabilities |
+|---|---|---|---|---|
+| Beginner (9x9, 10 mines) | 92.3% | **96.9%** | **94.9%** | 96.5% |
+| Intermediate (16x16, 40 mines) | 74.1% | **83.7%** | **75.0%** | 86.5% |
+| Expert (30x16, 99 mines) | 17.8% | **44.6%** | **29.5%** | 49.0% |
 
-The network learned only from example boards labelled with where the mines
-were. It beats a hand-written logic solver that guesses at random on every
-level, and matches the full solver on beginner. The RL agent
-had no labels at all, only a reward after each click. It learned beginner
-first, then intermediate, then expert, each level starting from the network
-that finished the one before.
-
-![The trained network solving an expert board](docs/images/cnn_expert.gif)
-
-*The finished network solving expert board #4. Green outline: it was confident
-the cell was safe. Orange: it wasn't, and clicked its best guess.*
+* Random clicking wins 0% at every level.
+* With 1,000 games, a win rate is accurate to about ±3 points (95% interval)
+  on expert and ±1 point on beginner, so the CNN and the full solver are tied
+  on beginner.
+* Minesweeper can't be won every time: some boards force a 50/50 guess. The
+  right-hand column, a solver that computes exact mine probabilities, is close
+  to the best achievable.
 
 ## How it works
 
-The project is built in stages. Each stage has a write-up in `docs/`.
+Each stage has a full write-up in [`docs/`](docs/).
 
-1. **[A game environment](docs/1-environment.md).** The Minesweeper rules
-   (`engine.py`), wrapped in the standard Gymnasium reinforcement-learning
-   interface (`env.py`). The agent sees exactly what a human sees: hidden
-   cells and revealed numbers, never the mines. The first click is always
-   safe, so no game is lost to pure luck on move one.
-2. **[A rule-based baseline](docs/2-baseline-solver.md).** A hand-written
-   solver with no learning, so there is a clear bar for the ML model to beat.
-   It treats each number as a constraint ("2 mines among these 3 cells"),
-   deduces safe cells, and when logic runs out it computes the exact mine
-   probability of every cell by enumerating all consistent mine layouts.
-3. **[A neural network](docs/3-neural-network.md).** A fully convolutional
-   network (8 layers, about 265,000 weights) reads the board as a 12-channel
-   image and predicts a mine probability for every cell. The agent clicks the
-   cell it thinks is safest. Key ideas:
-   * **Self-generated, labelled data.** Simulated games give unlimited board
-     positions labelled with the true mine layout.
-   * **Masked binary cross-entropy** on hidden cells, so the output is a
-     calibrated mine probability.
-   * **One model for all three board sizes**, since convolutions don't depend
-     on the board's dimensions.
-   * **Flip augmentation and DAgger** (letting the model play, then training
-     on the boards it actually reaches) fixed early overfitting and doubled
-     the expert win rate, from 17% to 34%.
-   * **More expert practice.** Loss analysis showed the network was missing
-     provably safe cells on expert. Retraining with 12x more expert games took
-     the win rate from 34% to 45%, and those misses from 19.4% to 1.3% of games.
-   * **Loss analysis.** Every lost game is checked against the rule-based
-     logic: on expert, only 1.3% of games are now lost while the
-     solver's two rules could prove a cell safe. Most of the other losses are guesses
-     where no safer cell existed.
+**1. [Game environment](docs/1-environment.md).** The rules (`engine.py`) are
+wrapped in the standard Gymnasium RL interface (`env.py`). The agent sees only
+what a human sees: hidden cells and revealed numbers. The action is a cell
+index, with a mask of the cells still hidden. The first click is always safe.
 
-4. **[Reinforcement learning](docs/4-reinforcement-learning.md).** The same
-   network, but no teacher: a Deep Q-Network (DQN) learns the expected
-   reward of clicking each cell, purely from +1 win / -1 mine / +0.3 safe
-   click, starting with 80,000 beginner games. Key ideas:
-   * **Epsilon-greedy exploration, a replay buffer and a target network**,
-     the standard DQN recipe, with action masking so it only picks hidden
-     cells.
-   * **Reward design.** I found that the env's original "blind guess"
-     penalty taught the agent to prefer a risky cell next to the open area
-     over a much safer one elsewhere, worked out why from the Q-values, and
-     removed it.
-   * **Curriculum.** The beginner network already won 55.1% of intermediate
-     boards without training on them. Training on intermediate took that to
-     75.0%, and the result became the starting point for expert.
-   * **Watch it learn live** (`watch_rl.py`): training runs in the
-     background while the window plays games with the newest network and
-     charts the win rate climbing from 0% towards the solver.
+**2. [Rule-based baseline](docs/2-baseline-solver.md).** No learning, just a
+bar to beat. Each number is a constraint ("2 mines among these 3 cells"). Two
+deduction rules find safe cells, and when they run out, the solver enumerates
+every mine layout consistent with the board to get each cell's exact mine
+probability, then clicks the lowest.
 
-   ![The RL agent learning live](docs/images/rl_live.gif)
+**3. [Supervised CNN](docs/3-neural-network.md).** Predicts a mine probability
+for every cell; the agent clicks the lowest.
+* **Model:** fully convolutional, 8 layers of 3x3 convolutions, about 265k
+  weights. Input is the board as a 12-channel one-hot image. With no
+  size-specific layers, one model plays all three board sizes.
+* **Data:** generated by simulation, labelled with the true mine layout
+  (~626k boards in the final round). Training and test boards use separate
+  seeds.
+* **Loss:** binary cross-entropy on hidden cells only, which makes the output
+  a calibrated probability.
+* **What moved the numbers (expert):** flip augmentation and DAgger (training
+  on boards the model reaches in its own games) fixed overfitting, 17% to 34%.
+  Loss analysis then showed many expert losses came from missing provably safe
+  cells, because only 6% of the training games were expert. 12x more expert
+  games took it to 44.6%, and games lost while the solver's simple rules could
+  prove a cell safe fell from 19.4% to 1.3%.
 
-   * **Or replay it in a minute.** Copies of the network saved during training
-     take turns on one board, until one that has practised for 28,000 games
-     solves it.
+**4. [Reinforcement learning (DQN)](docs/4-reinforcement-learning.md).** Same
+network shape, but no labels: it learns the expected reward of each click from
++1 win, -1 mine, +0.3 safe click.
+* **Recipe:** epsilon-greedy exploration, a 100k replay buffer, a target
+  network, Huber loss, action masking, and 32 games played in parallel.
+  Discount gamma is 0.1, since a click's value is mostly whether it's safe.
+* **Reward design:** the environment's original penalty for "blind" clicks
+  away from the open area made the agent prefer risky cells near it. I found
+  this from the Q-values and removed the penalty.
+* **Curriculum:** 80k beginner games, then intermediate starting from the
+  beginner network (which already won 55% there with no training), then
+  expert starting from the intermediate one.
+* **Watch it learn:** `watch_rl.py` trains in the background while the window
+  plays games with the newest network and charts its win rate.
 
-   ![Copies of the RL agent from different points in training, trying the same board](docs/images/rl_replay.gif)
+| The CNN solving an expert board | The DQN learning a beginner board |
+|---|---|
+| ![The trained CNN solving expert board 4](docs/images/cnn_expert.gif) | ![Copies of the RL agent from different points in training, trying the same board](docs/images/rl_replay.gif) |
+
+## Limitations and next steps
+
+* The DQN trails the supervised CNN, most on expert (29.5% vs 44.6%). A single
+  reward per click carries far less information than a full mine map, so RL
+  needs many more games to learn the same patterns.
+* On expert the CNN is still about 4 points below the exact-probability solver.
+  About two-thirds of its lost games were the best guess available; the rest
+  were avoidable picks that more data or a wider view of the board could fix.
+* Everything trains on a laptop CPU, so model size and training length were
+  kept small.
 
 ## Try it
 
-Requires Python 3.10+. Full setup instructions for VS Code on Windows, Mac and
-Linux are in [docs/setup.md](docs/setup.md).
+Requires Python 3.10+. Step-by-step setup (including VS Code) is in
+[docs/setup.md](docs/setup.md). Trained models and training snapshots are
+included, so the demos need no training.
 
 ```
 pip install -r requirements.txt
-python -m pytest                                   # 37 tests
+python -m pytest                                  # 37 tests
 
-python watch_rl.py                                 # watch RL learn live (~20-30 min)
-python training_replay.py beginner --seed 10       # watch the network learn
-python training_replay.py --agent rl --seed 55     # watch the RL agent learn (~1 min)
-python gui_demo.py expert --seed 4 --agent cnn     # the trained network plays expert
-python gui_demo.py expert --seed 4 --agent rl      # the trained RL agent plays expert
-python gui_demo.py expert --seed 1                 # the rule-based solver plays
-python play.py beginner                            # play it yourself in the terminal
+python training_replay.py beginner --seed 10      # watch the CNN learn
+python training_replay.py --agent rl --seed 55    # watch the DQN learn (~1 min)
+python watch_rl.py                                # train the DQN live (~20-30 min)
+python gui_demo.py expert --seed 4 --agent cnn    # CNN plays expert (or --agent rl; no flag = solver)
+python play.py beginner                           # play it yourself in the terminal
 
-python evaluate.py                                 # solver win rates, 1,000 boards per level
-python evaluate.py --agent cnn                     # network win rates
-python evaluate.py --agent rl                      # RL agent win rates
-python train_cnn.py                                # retrain the network (several hours on a CPU, see docs)
-python train_rl.py                                 # retrain the RL agent on beginner (~50 min on a 4-core CPU)
+python evaluate.py --agent cnn                    # reproduce the results (or --agent rl; no flag = solver)
 ```
 
-The trained networks (`models/cnn.pt`, `models/rl_*.pt`) and the training snapshots used by the
-replay (`models/snapshots/`, `models/rl_snapshots/`) are included, so no training is needed to run
-the demos. The graphical demos use tkinter, which comes with Python.
+Retraining: `python train_cnn.py` (several hours on a CPU) and
+`python train_rl.py` (about 50 minutes for beginner). Details are in each
+step's write-up.
 
 ## Project layout
 
 | Path | What it is |
 |---|---|
-| `minesweeper/engine.py` | Game rules: mine placement, numbers, flood reveal, win/loss |
-| `minesweeper/env.py` | Gymnasium environment: observations, actions, rewards |
-| `minesweeper/solver.py` | Rule-based solver with exact probability guessing |
-| `minesweeper/cnn.py` | The network, board encoding, and training-data generation |
-| `minesweeper/dqn.py` | RL: Q-network, exploration, replay buffer, DQN update |
-| `train_cnn.py` | Trains the network and saves snapshots |
-| `train_rl.py` | Trains the RL agent |
-| `watch_rl.py` | Live view of RL training: showcase games and win-rate chart |
-| `evaluate.py` | Win rates for the solver, the CNN or the RL agent on fixed boards |
-| `gui_demo.py` | Graphical demo of either agent playing |
-| `training_replay.py` | Replays training snapshots on one board |
-| `score_snapshots.py` | Scores each snapshot for the replay's chart |
-| `play.py`, `demo.py` | Play in the terminal, or watch the solver there |
-| `models/` | Trained network and training snapshots |
-| `tests/` | Unit tests for the engine, environment, solver, network and RL agent |
-| `docs/` | Write-ups for each stage and the setup guide |
+| `minesweeper/` | The package: `engine.py` (rules), `env.py` (Gymnasium env), `solver.py` (rule-based solver), `cnn.py` (CNN and training data), `dqn.py` (DQN) |
+| `train_cnn.py`, `train_rl.py` | Training scripts |
+| `evaluate.py` | Win rates on the fixed test boards |
+| `gui_demo.py`, `training_replay.py`, `watch_rl.py` | Graphical demos (tkinter) |
+| `play.py`, `demo.py`, `score_snapshots.py` | Terminal play, terminal solver demo, scoring for the replay chart |
+| `models/` | Trained networks and training snapshots |
+| `tests/` | Unit tests (pytest), run on every push by GitHub Actions |
+| `docs/` | Write-up for each stage, and the setup guide |
 
-## License
-
-MIT. See [LICENSE](LICENSE).
-
-## Tech
-
-Python, PyTorch, NumPy, Gymnasium, pytest, tkinter.
+Built with Python, PyTorch, NumPy, Gymnasium and pytest. MIT
+[license](LICENSE).
